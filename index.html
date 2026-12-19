@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Closing Kasir</title>
+<meta name="claude:search" content="Dashboard closing kasir toko ritel. Unggah file dump SQL penjualan harian, lalu lihat setoran per kasir dan per shift, setoran ke bank (Senin, Rabu, Jumat) dengan hitung uang fisik, grafik penjualan, performa toko, dan ekspor ke Excel. Tampilan bersih dengan tab navigasi, kartu angka, dan tabel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h3M8 17h6"/></svg>
+      </div>
+      <div>
+        <div class="brand-t">Dashboard Closing Kasir</div>
+        <div class="brand-s" id="storeName">Belum ada data</div>
+      </div>
+    </div>
+  </div>
+  <nav class="wrap tabs" id="tabs" aria-label="Halaman"></nav>
+</header>
+
+<main class="wrap">
+
+  <!-- Unggah data -->
+  <section class="card upload" id="uploadCard">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Unggah file SQL">
+      <div class="drop-ic" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      </div>
+      <div class="drop-t">Unggah file penjualan harian (.sql)</div>
+      <div class="drop-s">Seret file ke sini, atau tekan tombol di bawah. File diproses langsung di perangkat Anda dan tidak dikirim ke server mana pun.</div>
+      <button class="btn primary" id="pickBtn" type="button">Pilih file SQL</button>
+      <input type="file" id="file" accept=".sql,.txt,text/plain,application/sql" hidden>
+    </div>
+    <div class="msg" id="loadMsg" role="status" hidden></div>
+  </section>
+
+  <!-- Bar data setelah file dimuat -->
+  <section class="databar card" id="dataBar" hidden>
+    <div class="db-info">
+      <div class="db-file" id="dbFile">-</div>
+      <div class="db-meta" id="dbMeta">-</div>
+    </div>
+    <label class="db-ref">Tanggal acuan
+      <input type="date" id="refDate">
+    </label>
+    <button class="btn ghost" id="changeBtn" type="button">Ganti file</button>
+  </section>
+
+  <!-- ====== BERANDA ====== -->
+  <section class="page" id="page-beranda" data-title="Beranda">
+    <div class="empty-state card">Unggah file SQL terlebih dahulu untuk menampilkan grafik dan data.</div>
+    <div class="needs-data">
+      <div class="kpis" id="kpiHome"></div>
+
+      <div class="grid2">
+        <div class="card chart-card wide">
+          <div class="card-h">
+            <div>
+              <h2>Grafik penjualan 3 bulan berjalan</h2>
+              <p class="sub" id="winLabel"></p>
+            </div>
+            <div class="seg" role="group" aria-label="Rentang grafik">
+              <button type="button" class="on" data-mode="day">Harian</button>
+              <button type="button" data-mode="month">Bulanan</button>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chSales"></canvas></div>
+          <p class="chart-note" id="noteSales" hidden>Tidak ada transaksi pada periode ini.</p>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-h"><div><h2>Performa kasir</h2><p class="sub">Penjualan bersih per kasir, 3 bulan berjalan</p></div></div>
+          <div class="chart-box tall" id="boxKasir"><canvas id="chKasir"></canvas></div>
+          <p class="chart-note" id="noteKasir" hidden>Tidak ada transaksi pada periode ini.</p>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-h"><div><h2>Performa member</h2><p class="sub">Member paling sering berbelanja, 3 bulan berjalan</p></div></div>
+          <div class="chart-box tall" id="boxMember"><canvas id="chMember"></canvas></div>
+          <p class="chart-note" id="noteMember" hidden>Belum ada transaksi member pada periode ini.</p>
+          <div class="mini-stats" id="memberStats"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">
+          <div><h2>Setoran kasir per shift</h2><p class="sub">Terbaru di atas. Geser ke atas dan ke bawah untuk melihat semuanya.</p></div>
+        </div>
+        <div class="scroll-y" id="homeShifts"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== SETORAN HARIAN ====== -->
+  <section class="page" id="page-setoran-harian" data-title="Setoran Harian">
+    <div class="empty-state card">Unggah file SQL terlebih dahulu.</div>
+    <div class="needs-data">
+      <div class="card formula">
+        <div class="formula-t">Rumus setoran harian</div>
+        <div class="formula-b"><b>Transaksi Net</b> − Hemat Special − Voucher − Non Tunai − Cash Out − Donasi = <b class="acc">Setoran</b></div>
+        <div class="formula-s">Transaksi Net = Total Penjualan − Diskon. Dihitung per kasir dan per shift pada tanggal yang sama. Shift ditentukan dari jam transaksi pertama kasir pada hari itu.</div>
+      </div>
+
+      <div class="card filters">
+        <label>Dari tanggal <input type="date" id="hFrom"></label>
+        <label>Sampai tanggal <input type="date" id="hTo"></label>
+        <label>Kasir <select id="hKasir"></select></label>
+        <button class="btn ghost" id="hReset" type="button">Semua tanggal</button>
+      </div>
+
+      <div class="kpis" id="kpiHarian"></div>
+      <div id="harianList"></div>
+
+      <div class="card">
+        <div class="card-h"><div><h2>Total setoran per kasir</h2><p class="sub">Pada rentang tanggal yang dipilih</p></div></div>
+        <div class="tbl-wrap" id="harianKasir"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== SETORAN BANK ====== -->
+  <section class="page" id="page-setoran-bank" data-title="Setoran Bank">
+    <div class="empty-state card">Unggah file SQL terlebih dahulu.</div>
+    <div class="needs-data">
+      <div class="card">
+        <div class="card-h"><div><h2>Jadwal setoran ke bank</h2><p class="sub">Senin menjumlah Jumat, Sabtu, Minggu. Rabu menjumlah Senin dan Selasa. Jumat menjumlah Rabu dan Kamis.</p></div></div>
+        <div class="bank-form">
+          <label>Tanggal setoran <input type="date" id="bkTgl"></label>
+          <label>Setoran untuk hari
+            <select id="bkHari"><option>Senin</option><option>Rabu</option><option>Jumat</option></select>
+          </label>
+          <div class="bank-range"><span class="lbl">Tanggal transaksi yang dijumlah</span><span id="bkRange" class="val">-</span></div>
+        </div>
+        <div class="msg warn" id="bkWarn" hidden></div>
+      </div>
+
+      <div id="bkDays"></div>
+
+      <div class="card total-card" id="bkTotalCard">
+        <div class="tc-l">Total yang harus disetor ke Bank</div>
+        <div class="tc-v" id="bkTarget">Rp 0</div>
+        <div class="tc-s" id="bkTargetSub">Setoran kasir Rp 0 + PPOB Rp 0</div>
+      </div>
+
+      <div class="grid2 denoms">
+        <div class="card" id="cardTunai"></div>
+        <div class="card" id="cardPpob"></div>
+      </div>
+
+      <div class="card recon" id="bkRecon"></div>
+    </div>
+  </section>
+
+  <!-- ====== PERFORMA TOKO ====== -->
+  <section class="page" id="page-performa-toko" data-title="Performa Toko">
+    <div class="empty-state card">Unggah file SQL terlebih dahulu.</div>
+    <div class="needs-data">
+      <div class="card filters">
+        <label>Periode
+          <select id="tkPeriode"><option value="3m">3 bulan berjalan</option><option value="all">Semua data</option></select>
+        </label>
+        <label>Urutkan produk berdasarkan
+          <select id="tkSort"><option value="qty">Jumlah terjual (qty)</option><option value="trx">Frekuensi struk</option><option value="omzet">Omzet</option></select>
+        </label>
+        <div class="filters-note" id="tkPeriodLabel"></div>
+      </div>
+
+      <div class="kpis" id="kpiToko"></div>
+
+      <div class="card">
+        <div class="card-h"><div><h2>Pencapaian toko per bulan</h2><p class="sub">Isi target bulanan jika ingin melihat persentase pencapaian.</p></div></div>
+        <div class="grid2 flat">
+          <div class="chart-box"><canvas id="chToko"></canvas></div>
+          <div class="tbl-wrap" id="tkMonths"></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card"><div class="card-h"><div><h2>20 produk fast moving</h2><p class="sub" id="fastSub"></p></div></div><div class="tbl-wrap" id="tkFast"></div></div>
+        <div class="card"><div class="card-h"><div><h2>20 produk slow moving</h2><p class="sub" id="slowSub"></p></div></div><div class="tbl-wrap" id="tkSlow"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== EKSPOR EXCEL ====== -->
+  <section class="page" id="page-ekspor-excel" data-title="Ekspor Excel">
+    <div class="empty-state card">Unggah file SQL terlebih dahulu.</div>
+    <div class="needs-data">
+      <div class="card">
+        <div class="card-h"><div><h2>Ekspor ke Excel</h2><p class="sub">Setiap data masuk ke sheet yang berbeda, dengan header yang rapi dan filter kolom.</p></div></div>
+        <div class="exp-list" id="expList"></div>
+        <div class="exp-opt">
+          <label class="switch"><input type="checkbox" id="expPass"><span class="track"></span><span>Tampilkan kode password karyawan</span></label>
+          <p class="sub">Jika dimatikan, kolom password diganti tanda bintang di semua sheet. Simpan file hasil ekspor dengan aman bila password ditampilkan.</p>
+        </div>
+        <div class="exp-act">
+          <button class="btn primary lg" id="expBtn" type="button">Ekspor ke Excel</button>
+          <span class="msg inline" id="expMsg" role="status" hidden></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap foot">Semua perhitungan berjalan di browser Anda. Data tidak disimpan dan tidak dikirim ke mana pun.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
