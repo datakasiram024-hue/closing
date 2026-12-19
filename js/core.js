@@ -116,12 +116,17 @@
       s.trx++; if (h.jam < s.first) s.first = h.jam; if (h.jam > s.last) s.last = h.jam;
       ['jum', 'disc', 'net', 'hemat', 'voucher', 'card', 'cash_out', 'donasi', 'setoran'].forEach(function (f) { s[f] += h[f]; });
     });
-    var shifts = Object.keys(map).map(function (k) { return map[k]; });
+    var eod = {};
+    rows('cek_eod').forEach(function (r) { eod[r.date_ksr + '|' + (+r.kd_ksr)] = 1; });
+    var shifts = Object.keys(map).map(function (k) { map[k].closed = !!eod[k]; return map[k]; });
     var byDate = {};
     shifts.forEach(function (s) { (byDate[s.tgl] = byDate[s.tgl] || []).push(s); });
     Object.keys(byDate).forEach(function (d) {
       byDate[d].sort(function (a, b) { return a.first < b.first ? -1 : a.first > b.first ? 1 : 0; });
-      byDate[d].forEach(function (s, i) { s.shift = i + 1; });
+      byDate[d].forEach(function (s, i) {
+        var cand = parseInt(s.first.slice(0, 2), 10) < 14 ? 1 : 2;
+        s.shift = Math.max(cand, i ? byDate[d][i - 1].shift + 1 : 1);
+      });
     });
     shifts.sort(function (a, b) { return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.shift - b.shift; });
 
@@ -224,6 +229,20 @@
   }
   function bankHariFromDate(tgl) { var h = hariName(tgl); return BANK_DAYS[h] ? h : null; }
 
+  /* Tanggal setoran (Senin/Rabu/Jumat) yang periode transaksinya berisi data, terbaru dulu */
+  function bankSuggestions(model, limit) {
+    var out = [];
+    if (!model.dates) return out;
+    var first = model.dates[0];
+    for (var d = addDays(model.dates[1], 3); d > first && out.length < limit; d = addDays(d, -1)) {
+      var h = bankHariFromDate(d); if (!h) continue;
+      var tot = 0, cnt = 0;
+      bankDates(d, h).forEach(function (x) { (model.shiftsByDate[x] || []).forEach(function (s) { tot += s.setoran; cnt++; }); });
+      if (cnt) out.push({ tgl: d, hari: h, total: tot, shift: cnt });
+    }
+    return out;
+  }
+
   /* Selisih: >0 PLUS, <0 MINUS. Toleransi aman: selisih mutlak <= 100 */
   function reconcile(target, fisik) {
     var diff = fisik - target, abs = Math.abs(diff);
@@ -238,7 +257,7 @@
     monthKey: monthKey, monthLabel: monthLabel, window3m: window3m,
     dailySales: dailySales, monthlySales: monthlySales, kasirPerformance: kasirPerformance,
     memberPerformance: memberPerformance, productMovement: productMovement,
-    bankDates: bankDates, bankHariFromDate: bankHariFromDate, BANK_DAYS: BANK_DAYS, reconcile: reconcile
+    bankDates: bankDates, bankSuggestions: bankSuggestions, bankHariFromDate: bankHariFromDate, BANK_DAYS: BANK_DAYS, reconcile: reconcile
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : this);
