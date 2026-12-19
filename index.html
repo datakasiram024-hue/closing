@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
@@ -141,6 +141,7 @@
           <div class="bank-range"><span class="lbl">Tanggal transaksi yang dijumlah</span><span id="bkRange" class="val">-</span></div>
         </div>
         <div class="msg warn" id="bkWarn" hidden></div>
+        <div class="suggest" id="bkSuggestBox" hidden><div class="suggest-t">Periode setoran yang ada transaksinya (tekan untuk memilih)</div><div class="suggest-l" id="bkSuggest"></div></div>
       </div>
 
       <div id="bkDays"></div>
@@ -216,7 +217,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-<script src="js/core.js"></script>
-<script src="js/app.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
