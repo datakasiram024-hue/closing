@@ -209,3 +209,14 @@ tfoot td{font-weight:700;background:var(--soft)}
   .ppob-in{width:100%;justify-content:space-between}
   .databar .btn{width:100%}
 }
+
+.suggest{margin-top:14px}
+.suggest-t{font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:8px}
+.suggest-l{display:flex;gap:8px;flex-wrap:wrap}
+.suggest-l button{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;min-height:44px;font:500 13px Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+.suggest-l button:hover{background:var(--soft)}
+.suggest-l button.on{border-color:var(--brand);background:var(--info-bg)}
+.suggest-l button b{display:block;font-weight:650}
+.suggest-l button span{color:var(--acc);font-weight:650}
+.chip.eod{background:var(--acc-bg);color:var(--acc)}
+.chip.open{background:var(--soft);color:var(--muted)}
