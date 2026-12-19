@@ -290,12 +290,12 @@
           el('td', null, el('span', { class: 'chip' + (s.shift > 1 ? ' s2' : ''), text: 'Shift ' + s.shift })),
           td(s.nama + ' (' + s.kasir + ')'), td(s.first.slice(0, 5) + ' - ' + s.last.slice(0, 5)), td(nf(s.trx), 'r'),
           td(rp(s.net), 'r'), td(minus(s.hemat), 'r'), td(minus(s.voucher), 'r'), td(minus(s.card), 'r'), td(minus(s.cash_out), 'r'), td(minus(s.donasi), 'r'),
-          td(rp(s.setoran), 'r setor'));
+          td(rp(s.setoran), 'r setor'), el('td', null, closeChip(s)));
       });
-      var foot = ss.length > 1 ? el('tr', null, td('Total hari ini'), td(''), td(''), td(nf(sums.trx), 'r'), td(rp(sums.net), 'r'), td(minus(sums.hemat), 'r'), td(minus(sums.voucher), 'r'), td(minus(sums.card), 'r'), td(minus(sums.cash_out), 'r'), td(minus(sums.donasi), 'r'), td(rp(dt), 'r setor')) : null;
+      var foot = ss.length > 1 ? el('tr', null, td('Total hari ini'), td(''), td(''), td(nf(sums.trx), 'r'), td(rp(sums.net), 'r'), td(minus(sums.hemat), 'r'), td(minus(sums.voucher), 'r'), td(minus(sums.card), 'r'), td(minus(sums.cash_out), 'r'), td(minus(sums.donasi), 'r'), td(rp(dt), 'r setor'), td('')) : null;
       box.append(el('div', { class: 'card day' },
         el('div', { class: 'day-h' }, el('div', { class: 'd', text: C.fmtDate(d, true) }), el('div', { class: 't' }, 'Setoran hari ini', el('b', { text: rp(dt) }))),
-        el('div', { class: 'tbl-wrap' }, table([th('Shift'), th('Kasir'), th('Jam'), th('Struk', 'r'), th('Transaksi net', 'r'), th('Hemat special', 'r'), th('Voucher', 'r'), th('Non tunai', 'r'), th('Cash out', 'r'), th('Donasi', 'r'), th('Setoran', 'r setor')], rows, foot))));
+        el('div', { class: 'tbl-wrap' }, table([th('Shift'), th('Kasir'), th('Jam'), th('Struk', 'r'), th('Transaksi net', 'r'), th('Hemat special', 'r'), th('Voucher', 'r'), th('Non tunai', 'r'), th('Cash out', 'r'), th('Donasi', 'r'), th('Setoran', 'r setor'), th('Closing')], rows, foot))));
     });
     // per kasir
     var pk = {};
@@ -304,6 +304,7 @@
     clear($('#harianKasir')).append(table([th('Kasir'), th('Jumlah shift', 'r'), th('Struk', 'r'), th('Transaksi net', 'r'), th('Total setoran', 'r setor')],
       kl.map(function (o) { return el('tr', null, td(o.nama), td(nf(o.shift), 'r'), td(nf(o.trx), 'r'), td(rp(o.net), 'r'), td(rp(o.setoran), 'r setor')); })));
   }
+  function closeChip(s) { return el('span', { class: 'chip ' + (s.closed ? 'eod' : 'open'), text: s.closed ? 'EOD OK' : 'Open' }); }
   function minus(n) { return n ? '-' + rp(n) : rp(0); }
   function initHarian() {
     ['hFrom', 'hTo', 'hKasir'].forEach(function (id) { $('#' + id).addEventListener('change', function () { if (S.model) drawHarian(); }); });
@@ -314,7 +315,7 @@
   function resetBankInputs() {
     $('#bkTgl').value = ''; $('#bkHari').value = 'Senin';
     $('#bkWarn').hidden = true;
-    S.ppob = {}; S.qty = { tunai: {}, ppob: {} };
+    S.ppob = {}; S.qty = { tunai: {}, ppob: {} }; S.bankInit = false;
     $('#cardTunai').textContent = ''; $('#cardPpob').textContent = '';
     delete $('#cardTunai').dataset.built;
   }
@@ -324,8 +325,24 @@
       buildDenom($('#cardPpob'), 'ppob', 'Setoran PPOB', 'Total uang fisik PPOB');
       $('#cardTunai').dataset.built = '1';
     }
+    var sg = C.bankSuggestions(S.model, 8);
+    if (!S.bankInit) {
+      S.bankInit = true;
+      if (sg.length && !$('#bkTgl').value) { $('#bkTgl').value = sg[0].tgl; $('#bkHari').value = sg[0].hari; }
+    }
+    var box = clear($('#bkSuggest'));
+    $('#bkSuggestBox').hidden = !sg.length;
+    sg.forEach(function (x) {
+      var b = el('button', { type: 'button', class: x.tgl === $('#bkTgl').value ? 'on' : null }, el('b', { text: x.hari + ', ' + C.fmtDate(x.tgl) }), el('span', { text: rp(x.total) }));
+      b.addEventListener('click', function () { $('#bkTgl').value = x.tgl; $('#bkHari').value = x.hari; drawBankDays(); markSuggest(); });
+      box.append(b);
+    });
     drawBankDays();
   };
+  function markSuggest() {
+    var v = $('#bkTgl').value, sg = C.bankSuggestions(S.model, 8);
+    $$('#bkSuggest button').forEach(function (b, i) { b.classList.toggle('on', sg[i] && sg[i].tgl === v); });
+  }
   function bankDatesNow() {
     var t = $('#bkTgl').value, h = $('#bkHari').value;
     return t ? C.bankDates(t, h) : [];
@@ -337,6 +354,10 @@
     if (t) {
       var real = C.hariName(t);
       if (real !== h) { warn.hidden = false; warn.textContent = 'Tanggal ' + C.fmtDate(t) + ' jatuh pada hari ' + real + '. Periode dihitung mengikuti hari setoran yang dipilih (' + h + ').'; }
+    }
+    if (dates.length && !dates.some(function (d) { return M.shiftsByDate[d]; })) {
+      warn.hidden = false;
+      warn.textContent = 'Tidak ada transaksi pada ' + C.fmtDate(dates[0]) + (dates.length > 1 ? ' sampai ' + C.fmtDate(dates[dates.length - 1]) : '') + ', sehingga semua nilai Rp 0. Data transaksi hanya ada pada tanggal tertentu. Pilih salah satu periode di bawah, atau ganti tanggal setoran.';
     }
     $('#bkRange').textContent = dates.length ? C.fmtDate(dates[0], true) + (dates.length > 1 ? ' s/d ' + C.fmtDate(dates[dates.length - 1], true) : '') : 'Isi tanggal setoran terlebih dahulu';
     if (!dates.length) box.append(el('div', { class: 'card empty-state', text: 'Isi tanggal setoran untuk menampilkan setoran kasir per shift dan kolom PPOB per hari.' }));
@@ -427,7 +448,7 @@
     $('#bkTgl').addEventListener('change', function () {
       var t = $('#bkTgl').value, h = t && C.bankHariFromDate(t);
       if (h) $('#bkHari').value = h;
-      if (S.model) drawBankDays();
+      if (S.model) { drawBankDays(); markSuggest(); }
     });
     $('#bkHari').addEventListener('change', function () { if (S.model) drawBankDays(); });
   }
@@ -496,7 +517,7 @@
     });
   };
   var HDR = {
-    harian: [['Tanggal', 'tgl', 12], ['Hari', 'hari', 10], ['Shift', 'shift', 8], ['Kode Kasir', 'kasir', 11], ['Nama Kasir', 'nama', 26], ['Jumlah Struk', 'trx', 12, 'n'], ['Transaksi Net', 'net', 16, 'm'], ['Hemat Special', 'hemat', 15, 'm'], ['Voucher', 'voucher', 13, 'm'], ['Non Tunai', 'card', 14, 'm'], ['Cash Out', 'cash_out', 13, 'm'], ['Donasi', 'donasi', 12, 'm'], ['Total Setoran', 'setoran', 17, 'm']],
+    harian: [['Tanggal', 'tgl', 12], ['Hari', 'hari', 10], ['Shift', 'shift', 8], ['Kode Kasir', 'kasir', 11], ['Nama Kasir', 'nama', 26], ['Jumlah Struk', 'trx', 12, 'n'], ['Transaksi Net', 'net', 16, 'm'], ['Hemat Special', 'hemat', 15, 'm'], ['Voucher', 'voucher', 13, 'm'], ['Non Tunai', 'card', 14, 'm'], ['Cash Out', 'cash_out', 13, 'm'], ['Donasi', 'donasi', 12, 'm'], ['Total Setoran', 'setoran', 17, 'm'], ['Status Closing', 'closing', 15]],
     umum: [['No Faktur', 'no_fak', 16], ['Tanggal', 'tgl', 12], ['Jam', 'jam', 10], ['Kode Kasir', 'kasir', 11], ['Nama Kasir', 'nama', 26], ['Member', 'member', 14], ['Total Penjualan', 'jum', 16, 'm'], ['Diskon', 'disc', 12, 'm'], ['Transaksi Net', 'net', 16, 'm'], ['Hemat Special', 'hemat', 15, 'm'], ['Voucher', 'voucher', 13, 'm'], ['Non Tunai', 'card', 14, 'm'], ['Jenis Non Tunai', 'j_card', 16], ['Cash Out', 'cash_out', 13, 'm'], ['Donasi', 'donasi', 12, 'm'], ['Tunai Diterima', 'cash', 16, 'm'], ['Kembalian', 'kembali', 13, 'm'], ['Poin', 'point', 9, 'n'], ['Setoran', 'setoran', 16, 'm']],
     detail: [['Tanggal', 'tgl', 12], ['Jam', 'jam', 10], ['Kode Kasir', 'kasir', 11], ['Nama Kasir', 'nama', 26], ['No Struk', 'bill', 10, 'n'], ['No Urut', 'urut', 9, 'n'], ['PLU', 'plu', 16], ['Nama Produk', 'descp', 40], ['Kategori', 'kategori', 10], ['Harga', 'price', 13, 'm'], ['Qty', 'qty', 10, 'q'], ['Diskon', 'disc', 12, 'm'], ['Diskon Rp', 'disc_rp', 12, 'm'], ['Hemat Special', 'dh_special', 14, 'm'], ['Kode Promo', 'kd_promo', 14], ['Member', 'member', 14], ['Total Baris', 'total', 15, 'm']],
     promo: [['Kode Promo', 'faktur', 16], ['No Juklak', 'no_juklak', 28], ['Nama Promo', 'nama_program', 34], ['Keterangan Promo', 'popup_promo', 34], ['Mulai', 'tgl_awal', 12], ['Berakhir', 'tgl_akhir', 12], ['Jam Mulai', 'jam_awal', 11], ['Jam Berakhir', 'jam_akhir', 12], ['Khusus Member', 'f_member', 14]],
@@ -507,7 +528,7 @@
     var M = S.model, T = M.tables, out = [];
     var ref = S.ref;
     var mask = function (v) { return showPass ? v : (v ? '******' : v); };
-    out.push(['harian', 'Setoran Harian', HDR.harian, M.shifts.map(function (s) { return Object.assign({}, s, { hari: C.hariName(s.tgl), shift: 'Shift ' + s.shift }); })]);
+    out.push(['harian', 'Setoran Harian', HDR.harian, M.shifts.map(function (s) { return Object.assign({}, s, { hari: C.hariName(s.tgl), shift: 'Shift ' + s.shift, closing: s.closed ? 'EOD OK' : 'Open' }); })]);
     out.push(['umum', 'Penjualan Umum', HDR.umum, M.headers.map(function (h) { return Object.assign({}, h, { nama: M.kasirName(h.kasir) }); })]);
     out.push(['detail', 'Penjualan Detail', HDR.detail, M.detail.map(function (d) { return Object.assign({}, d, { nama: M.kasirName(d.kasir) }); })]);
     var promo = (T.m_prohead ? T.m_prohead.rows : []).filter(function (p) { return p.tgl_awal <= ref && p.tgl_akhir >= ref; });
